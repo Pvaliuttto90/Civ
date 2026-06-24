@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0f172a" />
+<title>401(k) Dialer — Local Retirement Contribution Helper</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --panel2:#27364d; --line:#334155;
+    --ink:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --accent2:#34d399;
+    --warn:#fbbf24; --bad:#f87171; --good:#34d399; --roth:#c084fc;
+    --radius:14px; --shadow:0 6px 24px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:linear-gradient(180deg,#0b1222,#0f172a 40%);
+    color:var(--ink);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) 3rem env(safe-area-inset-left);
+    -webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:1100px;margin:0 auto;padding:1rem}
+  header{text-align:center;padding:1rem 0 .25rem}
+  header h1{margin:0;font-size:1.5rem;letter-spacing:.3px}
+  header h1 .k{color:var(--accent)}
+  header p{margin:.35rem 0 0;color:var(--muted);font-size:.85rem}
+  .privacy{
+    display:inline-flex;align-items:center;gap:.4rem;margin-top:.6rem;
+    background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.35);
+    color:#a7f3d0;border-radius:999px;padding:.3rem .75rem;font-size:.75rem;
+  }
+  .grid{display:grid;grid-template-columns:1fr;gap:1rem;margin-top:1rem}
+  @media(min-width:880px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}}
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:1rem 1.1rem;box-shadow:var(--shadow)
+  }
+  .card h2{margin:.1rem 0 .9rem;font-size:1rem;display:flex;align-items:center;gap:.5rem}
+  .card h2 .dot{width:.5rem;height:.5rem;border-radius:50%;background:var(--accent)}
+
+  .field{margin-bottom:1rem}
+  .field:last-child{margin-bottom:0}
+  .field .lbl{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;margin-bottom:.35rem}
+  .field .lbl span:first-child{color:var(--muted);font-size:.85rem}
+  .field .val{font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink)}
+  .field .val.accent{color:var(--accent)}
+  .field .hint{font-size:.72rem;color:var(--muted);margin-top:.25rem}
+
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:6px;
+    background:var(--panel2);outline:none;margin:.2rem 0
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;
+    background:var(--accent);border:3px solid #0b1222;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.4)
+  }
+  input[type=range]::-moz-range-thumb{
+    width:22px;height:22px;border-radius:50%;background:var(--accent);
+    border:3px solid #0b1222;cursor:pointer
+  }
+  input[type=range].roth::-webkit-slider-thumb{background:var(--roth)}
+  input[type=range].roth::-moz-range-thumb{background:var(--roth)}
+
+  input[type=number],select{
+    width:100%;background:var(--panel2);color:var(--ink);border:1px solid var(--line);
+    border-radius:10px;padding:.55rem .6rem;font-size:.95rem;font-variant-numeric:tabular-nums
+  }
+  input[type=number]:focus,select:focus{outline:2px solid var(--accent);border-color:transparent}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.6rem}
+
+  /* Results */
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-bottom:1rem}
+  @media(min-width:520px){.stat-grid{grid-template-columns:repeat(3,1fr)}}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:.6rem .7rem}
+  .stat .t{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  .stat .n{font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums;margin-top:.15rem}
+  .stat .sub{font-size:.72rem;color:var(--muted);margin-top:.1rem}
+  .stat.good .n{color:var(--good)} .stat.warn .n{color:var(--warn)} .stat.bad .n{color:var(--bad)}
+
+  .bar{height:26px;border-radius:8px;overflow:hidden;display:flex;background:var(--panel2);border:1px solid var(--line);margin:.2rem 0 .3rem}
+  .bar > div{display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:600;color:#0b1222;white-space:nowrap;overflow:hidden}
+  .seg-trad{background:var(--accent)} .seg-roth{background:var(--roth)} .seg-match{background:var(--accent2)}
+  .legend{display:flex;flex-wrap:wrap;gap:.75rem;font-size:.72rem;color:var(--muted);margin-bottom:1rem}
+  .legend i{display:inline-block;width:.7rem;height:.7rem;border-radius:3px;margin-right:.3rem;vertical-align:-1px}
+
+  .suggest{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:.55rem}
+  .suggest li{
+    border-radius:10px;padding:.6rem .75rem;font-size:.85rem;border:1px solid var(--line);
+    background:var(--panel2);display:flex;gap:.55rem;align-items:flex-start
+  }
+  .suggest li .ic{flex:0 0 auto;font-size:1rem;line-height:1.3}
+  .suggest li.warn{border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.08)}
+  .suggest li.bad{border-color:rgba(248,113,113,.45);background:rgba(248,113,113,.08)}
+  .suggest li.good{border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.08)}
+  .suggest li.info{border-color:rgba(56,189,248,.4);background:rgba(56,189,248,.08)}
+  .suggest b{color:var(--ink)}
+
+  table.tax{width:100%;border-collapse:collapse;font-size:.85rem;margin-top:.3rem}
+  table.tax td{padding:.35rem .2rem;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+  table.tax td:last-child{text-align:right;font-weight:600}
+  table.tax tr:last-child td{border-bottom:none}
+  table.tax .em{color:var(--muted)}
+
+  .toolbar{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:center;margin-top:1.25rem}
+  button{
+    background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:10px;
+    padding:.55rem .9rem;font-size:.85rem;cursor:pointer
+  }
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);color:#06283a;border-color:transparent;font-weight:700}
+  .saved-note{text-align:center;font-size:.75rem;color:var(--accent2);min-height:1rem;margin-top:.5rem}
+
+  details.notes{margin-top:1.25rem;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:.5rem 1rem}
+  details.notes summary{cursor:pointer;color:var(--muted);font-size:.85rem;padding:.35rem 0}
+  details.notes p,details.notes li{font-size:.8rem;color:var(--muted)}
+  details.notes b{color:var(--ink)}
+  footer{text-align:center;color:var(--muted);font-size:.72rem;margin-top:1.5rem;line-height:1.6}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>401<span class="k">(k)</span> Dialer</h1>
+    <p>Tune your contributions with live dials. See the tax, paycheck, and retirement impact instantly.</p>
+    <div class="privacy">🔒 100% local — your numbers never leave this device. No server, no tracking.</div>
+  </header>
+
+  <div class="grid">
+    <!-- ============ INPUTS ============ -->
+    <section class="card" id="inputs">
+      <h2><span class="dot"></span>Your numbers</h2>
+
+      <div class="row2">
+        <div class="field">
+          <div class="lbl"><span>Annual gross salary</span></div>
+          <input type="number" id="salary" min="0" step="1000" value="90000" />
+        </div>
+        <div class="field">
+          <div class="lbl"><span>Your age</span></div>
+          <input type="number" id="age" min="16" max="80" step="1" value="35" />
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <div class="lbl"><span>Filing status</span></div>
+          <select id="filing">
+            <option value="single">Single</option>
+            <option value="mfj">Married filing jointly</option>
+            <option value="hoh">Head of household</option>
+          </select>
+        </div>
+        <div class="field">
+          <div class="lbl"><span>Paychecks / year</span></div>
+          <select id="periods">
+            <option value="52">52 (weekly)</option>
+            <option value="26" selected>26 (bi-weekly)</option>
+            <option value="24">24 (semi-monthly)</option>
+            <option value="12">12 (monthly)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="lbl"><span>State income tax rate</span><span class="val" id="stateOut">5.0%</span></div>
+        <input type="range" id="state" min="0" max="13.3" step="0.1" value="5" />
+        <div class="hint">A flat estimate of your marginal state rate. Use 0% for no-income-tax states (TX, FL, WA, etc.).</div>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--line);margin:1.1rem 0" />
+
+      <div class="field">
+        <div class="lbl"><span>Contribution rate (% of salary)</span><span class="val accent" id="rateOut">10%</span></div>
+        <input type="range" id="rate" min="0" max="50" step="0.5" value="10" />
+        <div class="hint" id="rateHint"></div>
+      </div>
+
+      <div class="field">
+        <div class="lbl"><span>Roth vs. Pre-tax split</span><span class="val" id="rothOut">0% Roth</span></div>
+        <input type="range" class="roth" id="roth" min="0" max="100" step="5" value="0" />
+        <div class="hint">Left = all pre-tax (Traditional). Right = all Roth (after-tax now, tax-free later).</div>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--line);margin:1.1rem 0" />
+
+      <div class="row2">
+        <div class="field">
+          <div class="lbl"><span>Employer match rate</span><span class="val" id="matchRateOut">100%</span></div>
+          <input type="range" id="matchRate" min="0" max="200" step="5" value="100" />
+          <div class="hint">e.g. 100% = a full dollar-for-dollar match.</div>
+        </div>
+        <div class="field">
+          <div class="lbl"><span>Match limit (% of salary)</span><span class="val" id="matchCapOut">6%</span></div>
+          <input type="range" id="matchCap" min="0" max="15" step="0.5" value="6" />
+          <div class="hint">They match up to this % of your pay.</div>
+        </div>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--line);margin:1.1rem 0" />
+
+      <div class="row3">
+        <div class="field">
+          <div class="lbl"><span>Current balance</span></div>
+          <input type="number" id="balance" min="0" step="1000" value="50000" />
+        </div>
+        <div class="field">
+          <div class="lbl"><span>Return %/yr</span></div>
+          <input type="number" id="return" min="0" max="15" step="0.5" value="7" />
+        </div>
+        <div class="field">
+          <div class="lbl"><span>Yrs to retire</span></div>
+          <input type="number" id="years" min="0" max="60" step="1" value="30" />
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ RESULTS ============ -->
+    <section>
+      <div class="card">
+        <h2><span class="dot" style="background:var(--accent2)"></span>What this means</h2>
+
+        <div class="stat-grid">
+          <div class="stat"><div class="t">You contribute</div><div class="n" id="rYou">—</div><div class="sub" id="rYouPer"></div></div>
+          <div class="stat good"><div class="t">Employer adds</div><div class="n" id="rMatch">—</div><div class="sub" id="rMatchSub"></div></div>
+          <div class="stat"><div class="t">Total / year</div><div class="n" id="rTotal">—</div><div class="sub">into your 401(k)</div></div>
+          <div class="stat"><div class="t">Take-home drop</div><div class="n" id="rNet">—</div><div class="sub">vs. not contributing</div></div>
+          <div class="stat"><div class="t">Tax saved /yr</div><div class="n" id="rTax">—</div><div class="sub" id="rTaxSub"></div></div>
+          <div class="stat" id="rLimitCard"><div class="t">IRS limit room</div><div class="n" id="rLimit">—</div><div class="sub" id="rLimitSub"></div></div>
+        </div>
+
+        <div class="lbl" style="display:flex;justify-content:space-between;color:var(--muted);font-size:.8rem;margin-bottom:.2rem">
+          <span>Where each year's dollars go</span>
+        </div>
+        <div class="bar" id="splitBar"></div>
+        <div class="legend">
+          <span><i style="background:var(--accent)"></i>Pre-tax</span>
+          <span><i style="background:var(--roth)"></i>Roth</span>
+          <span><i style="background:var(--accent2)"></i>Employer match</span>
+        </div>
+
+        <div class="lbl" style="display:flex;justify-content:space-between;color:var(--muted);font-size:.8rem;margin-bottom:.2rem">
+          <span>Projected balance at retirement</span>
+          <span class="val accent" id="projYears"></span>
+        </div>
+        <div class="stat" style="margin-bottom:.4rem">
+          <div class="n" id="rProj" style="font-size:1.6rem">—</div>
+          <div class="sub" id="rProjSub"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:1rem">
+        <h2><span class="dot" style="background:var(--warn)"></span>Suggestions &amp; dials to turn</h2>
+        <ul class="suggest" id="suggest"></ul>
+      </div>
+
+      <div class="card" style="margin-top:1rem">
+        <h2><span class="dot" style="background:var(--roth)"></span>Tax breakdown (this year, estimated)</h2>
+        <table class="tax" id="taxTable"></table>
+        <p style="font-size:.74rem;color:var(--muted);margin:.7rem 0 0">
+          Key point you asked about: <b style="color:var(--ink)">Social Security &amp; Medicare (FICA) taxes are charged on your full salary</b>
+          — a pre-tax 401(k) does <b style="color:var(--ink)">not</b> lower them. Only federal/state <i>income</i> tax drops.
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <div class="toolbar">
+    <button class="primary" id="save">💾 Save locally</button>
+    <button id="load">↻ Load saved</button>
+    <button id="reset">Reset to defaults</button>
+    <button id="print">🖨 Print / PDF</button>
+  </div>
+  <div class="saved-note" id="savedNote"></div>
+
+  <details class="notes">
+    <summary>Assumptions, 2026 figures &amp; how the math works</summary>
+    <ul>
+      <li><b>Employee deferral limit (2026):</b> $24,500. Catch-up if 50+: +$8,000 (total $32,500). Ages 60–63 "super" catch-up: +$11,250 instead (total $35,750).</li>
+      <li><b>Combined employee+employer limit (2026):</b> $72,000 ($80,000 if 50+ via catch-up).</li>
+      <li><b>High earners (2026):</b> if your prior-year wages exceeded $150,000, catch-up contributions must be Roth (SECURE 2.0).</li>
+      <li><b>FICA (2026):</b> Social Security 6.2% on wages up to $184,500; Medicare 1.45% on all wages, +0.9% above $200k single / $250k joint. Charged on gross pay regardless of 401(k).</li>
+      <li><b>Income tax:</b> uses 2026 federal brackets and the standard deduction for your filing status, plus your flat state rate estimate. Pre-tax contributions reduce taxable income; Roth does not.</li>
+      <li><b>Projection:</b> compounds your current balance plus annual contributions (you + employer) at your assumed return. Pre-tax and Roth dollars are shown together as a gross balance — remember pre-tax withdrawals are taxed later, Roth withdrawals generally are not.</li>
+      <li>Estimates only, rounded, and intentionally simplified (no SS benefit modeling, no NIIT, no IRA, no payroll-tax cap interplay with bonuses). Not tax or investment advice — confirm specifics with a professional and your plan documents.</li>
+    </ul>
+  </details>
+
+  <footer>
+    Educational estimate, not financial advice. All calculations run in your browser; nothing is sent anywhere.<br/>
+    2026 figures from the IRS (Rev. Proc. 2025-32, Notice 2025-67) &amp; SSA. Verify current limits before acting.
+  </footer>
+</div>
+
+<script>
+"use strict";
+// ---------- 2026 constants ----------
+const LIMITS = {
+  deferral: 24500,
+  catchup50: 8000,      // ages 50-59 and 64+
+  catchup6063: 11250,   // ages 60-63 (replaces the 8000, not additive)
+  combined: 72000,      // 415(c) employee + employer
+  highEarner: 150000,   // prior-year wage trigger for mandatory Roth catch-up
+};
+const FICA = {
+  ssRate: 0.062, ssWageBase: 184500,
+  medRate: 0.0145, addlMedRate: 0.009,
+  addlMedThreshold: { single:200000, mfj:250000, hoh:200000 },
+};
+const STD_DED = { single:16100, mfj:32200, hoh:24150 };
+// 2026 brackets: [upper bound of bracket, marginal rate]
+const BRACKETS = {
+  single:[[12400,.10],[50400,.12],[105700,.22],[201775,.24],[256225,.32],[640600,.35],[Infinity,.37]],
+  mfj:   [[24800,.10],[100800,.12],[211400,.22],[403550,.24],[512450,.32],[768700,.35],[Infinity,.37]],
+  hoh:   [[17700,.10],[67450,.12],[105700,.22],[201775,.24],[256225,.32],[640600,.35],[Infinity,.37]],
+};
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const usd = n => "$" + Math.round(n).toLocaleString("en-US");
+const usd0 = n => "$" + Math.max(0,Math.round(n)).toLocaleString("en-US");
+const pct = n => (Math.round(n*10)/10) + "%";
+const clamp = (n,a,b) => Math.min(b,Math.max(a,n));
+
+function federalTax(taxable, status){
+  taxable = Math.max(0, taxable);
+  const b = BRACKETS[status]; let tax = 0, low = 0;
+  for(const [hi,rate] of b){
+    if(taxable > low){ tax += (Math.min(taxable,hi) - low) * rate; low = hi; }
+    else break;
+  }
+  return tax;
+}
+function marginalRate(taxable, status){
+  taxable = Math.max(0, taxable);
+  for(const [hi,rate] of BRACKETS[status]) if(taxable <= hi) return rate;
+  return 0.37;
+}
+function ficaTax(gross, status){
+  const ss = Math.min(gross, FICA.ssWageBase) * FICA.ssRate;
+  let med = gross * FICA.medRate;
+  const t = FICA.addlMedThreshold[status] || 200000;
+  if(gross > t) med += (gross - t) * FICA.addlMedRate;
+  return ss + med;
+}
+function deferralLimit(age){
+  if(age >= 60 && age <= 63) return LIMITS.deferral + LIMITS.catchup6063;
+  if(age >= 50) return LIMITS.deferral + LIMITS.catchup50;
+  return LIMITS.deferral;
+}
+function futureValue(pv, pmt, rate, yrs){
+  // contributions made through the year, compounded annually (approx mid-year via (1+r) on pmt avg)
+  let bal = pv;
+  for(let y=0;y<yrs;y++){ bal = bal*(1+rate) + pmt*(1+rate/2); }
+  return bal;
+}
+
+// ---------- read inputs ----------
+function readInputs(){
+  return {
+    salary:  Math.max(0,+$("salary").value||0),
+    age:     clamp(+$("age").value||0,16,90),
+    filing:  $("filing").value,
+    periods: +$("periods").value,
+    state:   (+$("state").value||0)/100,
+    rate:    (+$("rate").value||0)/100,
+    rothPct: (+$("roth").value||0)/100,
+    matchRate:(+$("matchRate").value||0)/100,
+    matchCap:(+$("matchCap").value||0)/100,
+    balance: Math.max(0,+$("balance").value||0),
+    ret:     clamp(+$("return").value||0,0,15)/100,
+    years:   clamp(+$("years").value||0,0,60),
+  };
+}
+
+// ---------- main compute ----------
+function compute(){
+  const i = readInputs();
+
+  // live slider labels
+  $("stateOut").textContent = pct(i.state*100);
+  $("rateOut").textContent  = pct(i.rate*100);
+  $("rothOut").textContent  = Math.round(i.rothPct*100)+"% Roth";
+  $("matchRateOut").textContent = Math.round(i.matchRate*100)+"%";
+  $("matchCapOut").textContent  = pct(i.matchCap*100);
+
+  // contributions
+  const limit = deferralLimit(i.age);
+  let employee = i.salary * i.rate;
+  const overLimit = employee > limit;
+  const employeeCapped = Math.min(employee, limit);   // what the plan would actually allow
+  const roth = employeeCapped * i.rothPct;
+  const pretax = employeeCapped - roth;
+
+  // employer match: matches your contribution up to matchCap% of salary, at matchRate
+  const matchedContribution = Math.min(employeeCapped, i.salary * i.matchCap);
+  const employerMatch = matchedContribution * i.matchRate;
+  const matchMaxContribNeeded = i.salary * i.matchCap;               // contribution % needed to max match
+  const fullMatchAvailable = matchMaxContribNeeded * i.matchRate;
+  const matchLeftOnTable = Math.max(0, fullMatchAvailable - employerMatch);
+
+  const totalAnnual = employeeCapped + employerMatch;
+
+  // taxes — compare "no 401k" vs "this plan"
+  const stdDed = STD_DED[i.filing];
+  const baseTaxable = Math.max(0, i.salary - stdDed);
+  const planTaxable = Math.max(0, i.salary - pretax - stdDed);   // only pre-tax reduces income tax
+  const fedNo = federalTax(baseTaxable, i.filing);
+  const fedYes = federalTax(planTaxable, i.filing);
+  const fedSaved = fedNo - fedYes;
+  const stateSaved = pretax * i.state;
+  const totalTaxSaved = fedSaved + stateSaved;
+  const marg = marginalRate(planTaxable, i.filing);
+
+  // FICA — identical with or without 401k (the teaching point)
+  const fica = ficaTax(i.salary, i.filing);
+
+  // take-home reduction = your cash out the door. Roth costs full dollar; pre-tax costs (1 - combined income rate)
+  const netReduction = roth + (pretax - totalTaxSaved);
+
+  // projection
+  const proj = futureValue(i.balance, totalAnnual, i.ret, i.years);
+  const totalContrib = i.balance + totalAnnual * i.years;
+  const growth = Math.max(0, proj - totalContrib);
+
+  // ---- render stat cards ----
+  $("rYou").textContent = usd(employeeCapped);
+  $("rYouPer").textContent = usd(employeeCapped/i.periods) + " / paycheck";
+  $("rMatch").textContent = usd(employerMatch);
+  $("rMatchSub").textContent = employerMatch>0 ? "free money" : "no match captured";
+  $("rTotal").textContent = usd(totalAnnual);
+  $("rNet").textContent = usd(netReduction);
+  $("rTax").textContent = usd(totalTaxSaved);
+  $("rTaxSub").textContent = "marginal rate ~" + pct(marg*100);
+
+  const room = limit - employee;
+  const limitCard = $("rLimitCard");
+  limitCard.className = "stat" + (overLimit ? " bad" : room < limit*0.1 ? " warn" : " good");
+  $("rLimit").textContent = overLimit ? "−"+usd(employee-limit) : usd(room);
+  $("rLimitSub").textContent = overLimit ? "OVER the "+usd(limit)+" cap" : "left of "+usd(limit)+" cap";
+
+  // ---- split bar ----
+  const bar = $("splitBar");
+  const tot = pretax + roth + employerMatch || 1;
+  const seg = (cls,amt,lbl) => {
+    const w = amt/tot*100;
+    if(w < 0.5) return "";
+    return `<div class="${cls}" style="width:${w}%">${w>14?lbl:""}</div>`;
+  };
+  bar.innerHTML =
+    seg("seg-trad",pretax,usd(pretax)) +
+    seg("seg-roth",roth,usd(roth)) +
+    seg("seg-match",employerMatch,usd(employerMatch)) || '<div style="width:100%;color:var(--muted);font-size:.72rem">No contributions yet — turn the rate dial up.</div>';
+
+  // ---- projection ----
+  $("projYears").textContent = "in " + i.years + " yrs @ " + pct(i.ret*100);
+  $("rProj").textContent = usd(proj);
+  $("rProjSub").textContent = usd(totalContrib) + " contributed + " + usd(growth) + " growth";
+
+  // ---- tax table ----
+  $("taxTable").innerHTML = `
+    <tr><td>Gross salary</td><td>${usd(i.salary)}</td></tr>
+    <tr><td class="em">− Pre-tax 401(k)</td><td>${usd(pretax)}</td></tr>
+    <tr><td class="em">− Standard deduction</td><td>${usd(stdDed)}</td></tr>
+    <tr><td>Federal taxable income</td><td>${usd(planTaxable)}</td></tr>
+    <tr><td>Est. federal income tax</td><td>${usd(fedYes)}</td></tr>
+    <tr><td>Est. state income tax (${pct(i.state*100)})</td><td>${usd(planTaxable*i.state)}</td></tr>
+    <tr><td>FICA (Soc. Sec. + Medicare)</td><td>${usd(fica)}</td></tr>
+    <tr><td style="color:var(--good)">Income tax saved by going pre-tax</td><td style="color:var(--good)">${usd(totalTaxSaved)}</td></tr>
+    <tr><td style="color:var(--bad)">FICA saved by 401(k)</td><td style="color:var(--bad)">$0</td></tr>
+  `;
+
+  // ---- suggestions ----
+  renderSuggestions(i, {limit,employee,employeeCapped,overLimit,employerMatch,matchLeftOnTable,
+    matchMaxContribNeeded,fullMatchAvailable,marg,roth,pretax,totalAnnual});
+}
+
+function renderSuggestions(i, c){
+  const out = [];
+  const add = (cls,ic,html) => out.push(`<li class="${cls}"><span class="ic">${ic}</span><span>${html}</span></li>`);
+
+  // 1) employer match — highest priority "free money"
+  if(c.matchLeftOnTable > 1 && i.matchRate>0 && i.matchCap>0){
+    const needRate = pct(i.matchCap*100);
+    add("bad","🚨",`You're leaving <b>${usd(c.matchLeftOnTable)}/yr</b> of free employer match on the table.
+      Turn your <b>contribution rate up to at least ${needRate}</b> to grab the full match — it's an instant ${Math.round(i.matchRate*100)}% return.`);
+  } else if(i.matchRate>0 && i.matchCap>0 && c.employerMatch>0){
+    add("good","✅",`Nice — you're capturing the <b>full ${usd(c.fullMatchAvailable)}</b> employer match. That's free money working for you.`);
+  }
+
+  // 2) over the IRS limit
+  if(c.overLimit){
+    add("bad","⛔",`At ${pct(i.rate*100)} you'd defer <b>${usd(c.employee)}</b>, over the <b>${usd(c.limit)}</b> IRS cap for your age.
+      Excess deferrals get taxed twice if not corrected — dial the rate down to about <b>${pct(c.limit/i.salary*100)}</b>.`);
+  } else if(c.limit - c.employee < c.limit*0.05 && i.rate>0){
+    add("good","🎯",`You're nearly maxing the <b>${usd(c.limit)}</b> limit — only ${usd(c.limit-c.employee)} of room left.`);
+  }
+
+  // 3) total savings rate vs ~15% rule of thumb
+  const savingsRate = (c.totalAnnual / (i.salary||1));
+  if(savingsRate < 0.15 && i.salary>0){
+    const gapRate = pct((0.15 - savingsRate)*100);
+    add("warn","📉",`Your total savings rate (you + employer) is <b>${pct(savingsRate*100)}</b>.
+      A common target is ~15%. Closing the ${gapRate} gap now compounds hugely over ${i.years} years.`);
+  } else if(savingsRate>=0.15){
+    add("good","💪",`Total savings rate is <b>${pct(savingsRate*100)}</b> — at or above the ~15% rule of thumb. Strong.`);
+  }
+
+  // 4) Roth vs pre-tax guidance by marginal bracket
+  if(i.rate>0){
+    if(c.marg >= 0.24 && i.rothPct > 0.5){
+      add("info","🧮",`You're in the <b>${pct(c.marg*100)}</b> bracket but contributing mostly <b>Roth</b>.
+        At higher brackets, <b>pre-tax</b> often wins — you defer tax now and likely withdraw in a lower bracket. Consider sliding toward pre-tax.`);
+    } else if(c.marg <= 0.12 && i.rothPct < 0.5){
+      add("info","🌱",`You're in the <b>${pct(c.marg*100)}</b> bracket — historically low. <b>Roth</b> is attractive here:
+        pay little tax now, then withdraw <b>tax-free</b> later. Consider sliding toward Roth.`);
+    } else {
+      add("info","⚖️",`Roth vs. pre-tax is a bet on your future tax rate. You're in the ${pct(c.marg*100)} bracket now —
+        pre-tax if you expect a <i>lower</i> rate in retirement, Roth if <i>higher</i>. A blend hedges the bet.`);
+    }
+  }
+
+  // 5) catch-up reminders
+  if(i.age>=60 && i.age<=63){
+    add("info","🚀",`Ages 60–63 get a <b>super catch-up</b>: your limit is <b>${usd(c.limit)}</b> in 2026 (vs ${usd(LIMITS.deferral)} base).`);
+  } else if(i.age>=50){
+    add("info","➕",`Being 50+, you can add the <b>${usd(LIMITS.catchup50)}</b> catch-up — total limit <b>${usd(c.limit)}</b> in 2026.`);
+  }
+
+  // 6) high earner mandatory Roth catch-up
+  if(i.salary > LIMITS.highEarner && i.age>=50){
+    add("warn","🧾",`Earning over <b>${usd(LIMITS.highEarner)}</b>, your <b>catch-up</b> contributions must be <b>Roth</b> in 2026 (SECURE 2.0).
+      Make sure your plan offers Roth so you don't lose the catch-up.`);
+  }
+
+  // 7) the FICA / Social Security point the user raised
+  if(c.pretax > 0){
+    add("info","🔎",`Heads-up on Social Security tax: your pre-tax 401(k) lowers <b>income</b> tax but <b>not</b> the 6.2% Social Security
+      or 1.45% Medicare tax — those come out of your full salary either way.`);
+  }
+
+  // 8) not contributing at all
+  if(i.rate===0){
+    add("warn","⚠️",`You're contributing <b>nothing</b>. Even starting at the match threshold captures free money and cuts your tax bill.`);
+  }
+
+  $("suggest").innerHTML = out.join("") ||
+    `<li class="good"><span class="ic">👍</span><span>No red flags — your dials look reasonable.</span></li>`;
+}
+
+// ---------- persistence (local only) ----------
+const FIELDS = ["salary","age","filing","periods","state","rate","roth","matchRate","matchCap","balance","return","years"];
+const KEY = "k401_dialer_v1";
+function note(msg){ const n=$("savedNote"); n.textContent=msg; setTimeout(()=>{ if(n.textContent===msg) n.textContent=""; },2500); }
+function save(){
+  const data={}; FIELDS.forEach(f=>data[f]=$(f).value);
+  try{ localStorage.setItem(KEY,JSON.stringify(data)); note("✓ Saved to this device only."); }
+  catch(e){ note("Couldn't save (storage blocked)."); }
+}
+function load(silent){
+  try{
+    const raw=localStorage.getItem(KEY); if(!raw){ if(!silent) note("Nothing saved yet."); return; }
+    const data=JSON.parse(raw); FIELDS.forEach(f=>{ if(data[f]!=null) $(f).value=data[f]; });
+    compute(); if(!silent) note("✓ Loaded your saved numbers.");
+  }catch(e){ if(!silent) note("Couldn't load saved data."); }
+}
+const DEFAULTS={salary:90000,age:35,filing:"single",periods:26,state:5,rate:10,roth:0,matchRate:100,matchCap:6,balance:50000,return:7,years:30};
+function reset(){ Object.entries(DEFAULTS).forEach(([k,v])=>$(k).value=v); compute(); note("Reset to defaults."); }
+
+// ---------- wire up ----------
+FIELDS.forEach(f=>{ const el=$(f); el.addEventListener("input",compute); el.addEventListener("change",compute); });
+$("save").addEventListener("click",save);
+$("load").addEventListener("click",()=>load(false));
+$("reset").addEventListener("click",reset);
+$("print").addEventListener("click",()=>window.print());
+load(true);     // auto-restore if present
+compute();      // first paint
+</script>
+</body>
+</html>
